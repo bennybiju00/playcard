@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Playcards{% endblock %}</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 3rem auto; padding: 0 1rem; line-height: 1.6; color: #1d1d1f; }
+  h1 { line-height: 1.2; }
+  form { display: grid; gap: .75rem; margin-top: 1.5rem; }
+  input, select, button { font: inherit; padding: .6rem .8rem; border: 1px solid #c7c7cc; border-radius: 8px; }
+  button { background: #1d1d1f; color: white; border: none; cursor: pointer; }
+  .error { color: #b3261e; }
+  .muted { color: #6e6e73; font-size: .9rem; }
+  nav a { margin-right: 1rem; }
+</style>
+</head>
+<body>
+<nav><a href="/">Subscribe</a><a href="/issues">Past issues</a></nav>
+{% block content %}{% endblock %}
+</body>
+</html>

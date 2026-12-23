@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Past issues{% endblock %}
+{% block content %}
+<h1>Past issues</h1>
+{% for issue in issues %}
+  <p><a href="/issues/{{ issue.id }}">{{ issue.subject }}</a><br>
+  <span class="muted">{{ tracks[issue.track].name }} · {{ issue.issue_date }}</span></p>
+{% else %}
+  <p>No issues yet.</p>
+{% endfor %}
+{% endblock %}

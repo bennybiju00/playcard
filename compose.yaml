@@ -1,0 +1,14 @@
+# Local development only. Production uses a managed database (Neon).
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: playcards
+      POSTGRES_PASSWORD: playcards-local-only
+      POSTGRES_DB: playcards
+    ports:
+      - "5442:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:

@@ -51,8 +51,14 @@ def main() -> None:
     p.add_argument("--runs", type=int, default=3)
     p.add_argument("--model", default=model_default)
 
+    commands.add_parser("init-db", help="create the database tables")
+    p = commands.add_parser("web", help="run the website locally")
+    p.add_argument("--port", type=int, default=8080)
+
     args = parser.parse_args()
     {
+        "init-db": init_db_command,
+        "web": lambda: web_command(args.port),
         "collect": lambda: collect_command(args.days),
         "scout": lambda: scout_command(args.model),
         "snapshot": snapshot_command,
@@ -226,3 +232,17 @@ def eval_command(snapshot_path: Path, runs: int, model: str) -> None:
             for quote in detail["evidence"]:
                 print(f"            evidence: \"{quote[:150]}\"")
     print(f"\nFull results in {out}")
+
+
+def init_db_command() -> None:
+    from playcards.db import create_tables, make_sessionmaker
+
+    create_tables(make_sessionmaker())
+    print("Tables created")
+
+
+def web_command(port: int) -> None:
+    import uvicorn
+
+    # --reload restarts the server when you save a file: handy while developing
+    uvicorn.run("playcards.web:create_app", factory=True, host="127.0.0.1", port=port, reload=True)

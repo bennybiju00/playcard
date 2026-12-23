@@ -48,7 +48,8 @@ def create_app(sessions: sessionmaker | None = None, mailer: Mailer | None = Non
             subscriptions.subscribe(session, mailer, email, track)
         except (ValidationError, ValueError):
             return page(request, "index.html", 400, tracks=ACTIVE_TRACKS, latest=latest_issue(session),
-                        error="Please enter a valid email address and pick a track.")
+                        email=email, chosen_track=track,  # Keep what they typed so they can correct it
+                        error="That email address doesn't look right. Check it and try again.")
         # Same reply whether or not they were already subscribed: we never reveal who is on the list
         return page(request, "message.html", kind="inbox", title="Check your inbox",
                     message=f"We sent a confirmation link to {email.strip().lower()}.",

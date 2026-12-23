@@ -16,16 +16,29 @@
 
 {% macro signup_form(id) %}
 <form class="signup" method="post" action="/subscribe#{{ id }}" id="{{ id }}">
-  <label class="visually-hidden" for="{{ id }}-email">Email address</label>
-  <input id="{{ id }}-email" type="email" name="email" placeholder="you@example.com" required autocomplete="email">
-  <label class="visually-hidden" for="{{ id }}-track">Track</label>
-  <select id="{{ id }}-track" name="track">
-    {% for track in tracks %}<option value="{{ track.slug }}">{{ track.name }}</option>{% endfor %}
-  </select>
-  <button type="submit">Get the daily card</button>
+  {% if tracks|length == 1 %}
+  <input type="hidden" name="track" value="{{ tracks[0].slug }}">
+  {% else %}
+  <fieldset class="signup-tracks">
+    <legend>Choose your track</legend>
+    {% for track in tracks %}
+    <label><input type="radio" name="track" value="{{ track.slug }}" required
+      {%- if track.slug == chosen_track or (not chosen_track and loop.first) %} checked{% endif %}><span>{{ track.name }}</span></label>
+    {% endfor %}
+  </fieldset>
+  {% endif %}
+  <label class="signup-label" for="{{ id }}-email">Your email</label>
+  <div class="signup-row">
+    <input id="{{ id }}-email" type="email" name="email" value="{{ email or '' }}" placeholder="you@example.com"
+      required maxlength="254" autocomplete="email" aria-describedby="{{ id }}-note{% if error %} {{ id }}-error{% endif %}"
+      {%- if error %} aria-invalid="true"{% endif %}>
+    <button type="submit" data-busy="Signing you up…">Get the daily card</button>
+  </div>
+  {% if error %}<p class="form-error" id="{{ id }}-error" role="alert">{{ error }}</p>{% endif %}
+  <p class="fineprint" id="{{ id }}-note">
+    {%- if tracks|length == 1 %}You'll get the <b>{{ tracks[0].name }}</b> track. {% endif -%}
+    Free, one email a day, unsubscribe in one click.</p>
 </form>
-{% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
-<p class="fineprint">Free · One email a day · Unsubscribe in one click</p>
 {% endmacro %}
 
 <header class="nav">

@@ -21,3 +21,12 @@
   check();
   ["scroll", "resize", "load", "hashchange"].forEach((name) => window.addEventListener(name, schedule, { passive: true }));
 })();
+
+// Show that a sign-up is being sent, and stop a double click from sending it twice
+for (const form of document.querySelectorAll(".signup")) {
+  const button = form.querySelector("button");
+  const label = button.textContent;
+  form.addEventListener("submit", () => { button.disabled = true; button.textContent = button.dataset.busy; });
+  // Coming back with the browser's Back button can restore the page as it was left
+  window.addEventListener("pageshow", () => { button.disabled = false; button.textContent = label; });
+}

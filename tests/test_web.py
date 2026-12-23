@@ -90,3 +90,11 @@ def test_landing_page_and_its_assets_load(app):
     assert page.status_code == 200 and 'action="/subscribe#hero-form"' in page.text
     assert client.get("/static/landing.js").status_code == 200
     assert client.get("/static/landing.css").status_code == 200
+
+
+def test_a_mistyped_email_stays_in_the_form_and_is_escaped(app):
+    client, _, _ = app
+    page = client.post("/subscribe", data={"email": 'ana@"><script>', "track": "ai-engineer"})
+
+    assert page.status_code == 400 and 'aria-invalid="true"' in page.text
+    assert "ana@" in page.text and "<script>\"" not in page.text and 'ana@"><script>' not in page.text

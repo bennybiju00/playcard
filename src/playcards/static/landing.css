@@ -85,24 +85,42 @@ h1 { margin: 0 0 20px; font-size: clamp(38px, 5.6vw, 70px); line-height: 1.02; l
 @keyframes scroll { 0% { opacity: 0; transform: translateY(0); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(12px); } }
 
 /* ---------- Sign-up form ---------- */
-.signup { display: flex; flex-wrap: wrap; gap: 10px; max-width: 600px; }
-.signup input, .signup select, .signup button {
-  font: inherit; font-size: 16px; height: 52px; border-radius: 12px; border: 1px solid var(--border);
+.signup { max-width: 540px; scroll-margin-top: 110px; text-align: left; }
+.signup-label, .signup-tracks legend { display: block; margin: 0 0 8px; padding: 0; font-size: 15px; font-weight: 600; }
+/* The row looks like one field with the button inside it */
+.signup-row {
+  display: flex; gap: 6px; padding: 6px; border-radius: 16px;
+  background: #11163a; border: 1px solid #69719f;
+  transition: border-color .15s, box-shadow .15s;
 }
-.signup input { flex: 1 1 220px; padding: 0 16px; background: rgba(255, 255, 255, 0.06); color: var(--text); }
-.signup select { flex: 1 1 140px; padding: 0 12px; background: rgba(255, 255, 255, 0.06); color: var(--text); }
-.signup select option { color: #111; }
-.signup input:focus, .signup select:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
-.signup button {
-  flex: 1 0 100%; padding: 0 22px; border: none; cursor: pointer; font-weight: 700; color: white;
-  background: linear-gradient(90deg, var(--blue), var(--violet));
-  box-shadow: 0 10px 30px rgba(91, 124, 255, 0.35);
-  transition: transform .15s, box-shadow .15s;
+.signup-row:focus-within { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(63, 213, 255, 0.25); }
+.signup-row:has([aria-invalid]) { border-color: #ff8a8a; }
+.signup-row input, .signup-row button { font: inherit; font-size: 16px; height: 50px; border: 0; border-radius: 11px; }
+.signup-row input { flex: 1; min-width: 0; padding: 0 14px; background: transparent; color: var(--text); outline: none; }
+.signup-row input::placeholder { color: var(--muted); opacity: 1; }
+.signup-row input:-webkit-autofill { /* Browsers paint saved emails white otherwise */
+  -webkit-text-fill-color: var(--text); caret-color: var(--text); box-shadow: 0 0 0 50px #11163a inset;
 }
-.signup button:hover { transform: translateY(-1px); box-shadow: 0 14px 36px rgba(91, 124, 255, 0.5); }
-@media (min-width: 640px) { .signup button { flex: 0 0 auto; } }
-.form-error { margin: 12px 0 0; color: #ff8a8a; }
-.fineprint { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+.signup-row button {
+  flex: none; padding: 0 22px; cursor: pointer; font-weight: 700; color: #fff; background: #4a63e8;
+  transition: background .15s;
+}
+.signup-row button:hover { background: #3d55d6; }
+.signup-row button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+.signup-row button:disabled { cursor: progress; opacity: .75; }
+.signup-tracks { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; padding: 0; border: 0; }
+.signup-tracks label { position: relative; cursor: pointer; }
+.signup-tracks input { position: absolute; opacity: 0; }
+.signup-tracks span { display: flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid #69719f; border-radius: 999px; }
+.signup-tracks input:checked + span { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 600; }
+.signup-tracks input:focus-visible + span { outline: 3px solid var(--cyan); outline-offset: 2px; }
+@media (max-width: 520px) {
+  .signup-row { flex-direction: column; }
+  .signup-row input { flex: none; }
+}
+.signup .form-error { margin: 10px 0 0; color: #ff9c9c; font-size: 15px; }
+.signup .fineprint { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+.fineprint b { color: var(--text); font-weight: 600; }
 
 /* ---------- Sections ---------- */
 .section { scroll-margin-top: 40px; padding: clamp(72px, 10vw, 120px) clamp(20px, 5vw, 56px); max-width: 1180px; margin: 0 auto; }
@@ -152,7 +170,7 @@ h3 { margin: 0 0 8px; font-size: 20px; letter-spacing: -0.01em; }
 
 .join { text-align: center; }
 .join h2, .join .lede { margin-left: auto; margin-right: auto; }
-.join .signup { margin: 0 auto; justify-content: center; }
+.join .signup { margin: 0 auto; }
 
 .footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 32px clamp(20px, 5vw, 56px); border-top: 1px solid var(--border); color: var(--muted); font-size: 14px; }
 .footer p { margin: 0; }

@@ -82,3 +82,11 @@ def test_wrong_token_is_rejected(app):
 def test_health_check_reaches_the_database(app):
     client, _, _ = app
     assert client.get("/healthz").json() == {"ok": True}
+
+
+def test_landing_page_and_its_assets_load(app):
+    client, _, _ = app
+    page = client.get("/")
+    assert page.status_code == 200 and 'action="/subscribe#hero-form"' in page.text
+    assert client.get("/static/landing.js").status_code == 200
+    assert client.get("/static/landing.css").status_code == 200

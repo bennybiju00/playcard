@@ -1,6 +1,16 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Unsubscribe{% endblock %}
 {% block content %}
-<h1>Unsubscribe?</h1>
-<form method="post" action="/unsubscribe/{{ token }}"><button type="submit">Yes, unsubscribe me</button></form>
+<section class="panel">
+  {{ icon("bye") }}
+  <h1>Leaving so soon?</h1>
+  <p class="panel-lede">If you unsubscribe, you won't get the daily email any more. You can always sign up again.</p>
+  <div class="actions">
+    <form method="post" action="/unsubscribe/{{ token }}">
+      <button class="button danger" type="submit">Yes, unsubscribe me</button>
+    </form>
+    <a class="button secondary" href="/">Keep my subscription</a>
+  </div>
+</section>
 {% endblock %}

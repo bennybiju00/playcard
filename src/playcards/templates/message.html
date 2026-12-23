@@ -1,3 +1,20 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}{{ title }}{% endblock %}
-{% block content %}<h1>{{ title }}</h1><p>{{ message }}</p>{% endblock %}
+{% block content %}
+<section class="panel">
+  {{ icon(kind or "inbox") }}
+  <h1>{{ title }}</h1>
+  <p class="panel-lede">{{ message }}</p>
+  {% if hint %}<p class="hint">{{ hint }}</p>{% endif %}
+  {% if steps %}
+  <ol class="next-steps">
+    {% for step in steps %}<li>{{ step }}</li>{% endfor %}
+  </ol>
+  {% endif %}
+  <div class="actions">
+    {% if latest %}<a class="button primary" href="/issues/{{ latest.id }}">Read today's issue</a>{% endif %}
+    <a class="button {{ 'secondary' if latest else 'primary' }}" href="/">Back to home</a>
+  </div>
+</section>
+{% endblock %}

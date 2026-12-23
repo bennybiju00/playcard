@@ -12,14 +12,10 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from playcards.collector import collect
+from playcards.llm import DEFAULT_MODEL, with_fallback
 from playcards.models import CollectionResult
 from playcards.sources import SOURCES
 
-# gemini-3.5-flash returned "overloaded" on every call on 22 and 23 Dec, so we use the model
-# that actually answers. Being available is part of choosing a model.
-DEFAULT_MODEL = "gemini-3.5-flash-lite"
-FALLBACK_MODEL = "gemini-3.5-flash"
-REQUEST_TIMEOUT_MS = 120_000  # Never wait forever for one reply
 ARTICLES = Path("data/articles.json")
 SNAPSHOTS = Path("evals/snapshots")  # Full page text from news sites: kept out of git
 LABELS = Path("evals/labels")
@@ -51,12 +47,18 @@ def main() -> None:
     p.add_argument("--runs", type=int, default=3)
     p.add_argument("--model", default=model_default)
 
+    p = commands.add_parser("daily", help="write today's issue and send it to subscribers")
+    p.add_argument("--track", default="ai-engineer")
+    p.add_argument("--no-send", action="store_true", help="write and save the issue only")
+    p.add_argument("--model", default=model_default)
+
     commands.add_parser("init-db", help="create the database tables")
     p = commands.add_parser("web", help="run the website locally")
     p.add_argument("--port", type=int, default=8080)
 
     args = parser.parse_args()
     {
+        "daily": lambda: daily_command(args.track, args.model, not args.no_send),
         "init-db": init_db_command,
         "web": lambda: web_command(args.port),
         "collect": lambda: collect_command(args.days),
@@ -84,25 +86,6 @@ def collect_command(days: int) -> None:
 
 def load_articles():
     return CollectionResult.model_validate_json(ARTICLES.read_text(encoding="utf-8")).articles
-
-
-def with_fallback(model: str, run):
-    """Run with the model; if it is overloaded or rate limited, run again with the fallback."""
-    import httpx
-    from google import genai
-    from google.genai import errors, types
-
-    from playcards.agent import is_temporary
-
-    client = genai.Client(http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT_MS))
-    try:
-        return model, run(client, model)
-    except (errors.APIError, httpx.TimeoutException) as error:
-        if not is_temporary(error) or model == FALLBACK_MODEL:
-            raise
-        # Restart rather than switch mid-run: a model cannot always continue another's turn
-        print(f"{model} unavailable ({getattr(error, 'code', error)}); running again with {FALLBACK_MODEL}")
-        return FALLBACK_MODEL, run(client, FALLBACK_MODEL)
 
 
 def scout_command(model: str) -> None:
@@ -246,3 +229,16 @@ def web_command(port: int) -> None:
 
     # --reload restarts the server when you save a file: handy while developing
     uvicorn.run("playcards.web:create_app", factory=True, host="127.0.0.1", port=port, reload=True)
+
+
+def daily_command(track_slug: str, model: str, send: bool) -> None:
+    from datetime import UTC, datetime
+
+    from playcards.db import make_sessionmaker
+    from playcards.mailer import get_mailer
+    from playcards.newsletter.daily import run_daily
+    from playcards.tracks import TRACKS
+
+    issue = run_daily(make_sessionmaker(), get_mailer(), lambda run: with_fallback(model, run),
+                      TRACKS[track_slug], datetime.now(UTC).date(), send=send)
+    print(f"\nRead it at http://localhost:8080/issues/{issue.id}")

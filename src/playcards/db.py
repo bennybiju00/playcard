@@ -3,8 +3,8 @@
 import enum
 from datetime import UTC, date, datetime
 
-from sqlalchemy import (Date, DateTime, Enum, ForeignKey, String, Text, UniqueConstraint,
-                        create_engine)
+from sqlalchemy import (Date, DateTime, Enum, ForeignKey, LargeBinary, String, Text,
+                        UniqueConstraint, create_engine)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from playcards import config
@@ -47,7 +47,11 @@ class Issue(Base):
     track: Mapped[str] = mapped_column(String(50))
     issue_date: Mapped[date] = mapped_column(Date)
     subject: Mapped[str] = mapped_column(String(300))
-    html: Mapped[str] = mapped_column(Text)
+    html: Mapped[str] = mapped_column(Text)  # Web version, without anyone's unsubscribe link
+    content: Mapped[str] = mapped_column(Text)  # The agents' structured output, as JSON
+    # Stored in the database, not on disk: cloud servers lose their files on every restart
+    diagram_png: Mapped[bytes] = mapped_column(LargeBinary)
+    pdf: Mapped[bytes] = mapped_column(LargeBinary)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

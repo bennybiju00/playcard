@@ -10,11 +10,19 @@ from playcards import config
 
 
 @dataclass
+class Attachment:
+    filename: str
+    content: bytes
+    content_type: str
+
+
+@dataclass
 class Email:
     to: str
     subject: str
     html: str
     headers: dict[str, str] = field(default_factory=dict)
+    attachments: list[Attachment] = field(default_factory=list)
 
 
 class Mailer(Protocol):
@@ -32,6 +40,8 @@ class OutboxMailer:
         name = f"{time.strftime('%Y%m%d-%H%M%S')}-{re.sub(r'[^a-z0-9]+', '-', email.to.lower())}"
         meta = json.dumps({"to": email.to, "subject": email.subject, "headers": email.headers})
         (self.folder / f"{name}.html").write_text(f"<!-- {meta} -->\n{email.html}", encoding="utf-8")
+        for attachment in email.attachments:
+            (self.folder / f"{name}-{attachment.filename}").write_bytes(attachment.content)
 
 
 def get_mailer() -> Mailer:

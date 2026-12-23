@@ -1,0 +1,144 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "snapshot": "2026-12-22",
+  "runs": 3,
+  "failed_runs": 0,
+  "scout_only": {
+    "precision": 0.17,
+    "precision_spread": 0.5,
+    "recall_at_3": 0.17,
+    "wrong_picks": 3,
+    "correct_picks": 1
+  },
+  "after_factcheck": {
+    "precision": 1.0,
+    "precision_spread": 0.0,
+    "recall_at_3": 0.17,
+    "wrong_picks": 0,
+    "correct_picks": 1
+  },
+  "avg_tokens": 23107.67,
+  "results": [
+    {
+      "before": {
+        "picks": 2,
+        "correct": 1,
+        "wrong": 1,
+        "unlabelled": 0,
+        "precision": 0.5,
+        "recall_at_3": 0.5,
+        "correct_empty": null
+      },
+      "after": {
+        "picks": 1,
+        "correct": 1,
+        "wrong": 0,
+        "unlabelled": 0,
+        "precision": 1.0,
+        "recall_at_3": 0.5,
+        "correct_empty": null
+      },
+      "picked": [
+        "LFM3-DFlash2: Hardware-Aware Draft Trees for Edge Devices",
+        "Learning Continually from Inference Compute (Population Serving)"
+      ],
+      "factcheck": [
+        {
+          "title": "LFM3-DFlash2: Hardware-Aware Draft Trees for Edge Devices",
+          "approved": false,
+          "failed_rules": [
+            1
+          ],
+          "evidence": [
+            "It needs a chip with Metal 4 Neural Accelerators (M5 or A19 and newer)."
+          ]
+        },
+        {
+          "title": "Learning Continually from Inference Compute (Population Serving)",
+          "approved": true,
+          "failed_rules": [],
+          "evidence": []
+        }
+      ],
+      "steps": 3,
+      "seconds": 5.2,
+      "tokens": 25450
+    },
+    {
+      "before": {
+        "picks": 1,
+        "correct": 0,
+        "wrong": 1,
+        "unlabelled": 0,
+        "precision": 0.0,
+        "recall_at_3": 0.0,
+        "correct_empty": null
+      },
+      "after": {
+        "picks": 0,
+        "correct": 0,
+        "wrong": 0,
+        "unlabelled": 0,
+        "precision": null,
+        "recall_at_3": 0.0,
+        "correct_empty": null
+      },
+      "picked": [
+        "LFM3-DFlash2 Hardware-Aware Draft Trees for Speculative Decoding"
+      ],
+      "factcheck": [
+        {
+          "title": "LFM3-DFlash2 Hardware-Aware Draft Trees for Speculative Decoding",
+          "approved": false,
+          "failed_rules": [
+            1
+          ],
+          "evidence": [
+            "It needs a chip with Metal 4 Neural Accelerators (M5 or A19 and newer)."
+          ]
+        }
+      ],
+      "steps": 3,
+      "seconds": 4.8,
+      "tokens": 21958
+    },
+    {
+      "before": {
+        "picks": 1,
+        "correct": 0,
+        "wrong": 1,
+        "unlabelled": 0,
+        "precision": 0.0,
+        "recall_at_3": 0.0,
+        "correct_empty": null
+      },
+      "after": {
+        "picks": 0,
+        "correct": 0,
+        "wrong": 0,
+        "unlabelled": 0,
+        "precision": null,
+        "recall_at_3": 0.0,
+        "correct_empty": null
+      },
+      "picked": [
+        "LFM3-DFlash2 Hardware-Aware Draft Trees"
+      ],
+      "factcheck": [
+        {
+          "title": "LFM3-DFlash2 Hardware-Aware Draft Trees",
+          "approved": false,
+          "failed_rules": [
+            1
+          ],
+          "evidence": [
+            "It needs a chip with Metal 4 Neural Accelerators (M5 or A19 and newer)."
+          ]
+        }
+      ],
+      "steps": 3,
+      "seconds": 5.3,
+      "tokens": 21915
+    }
+  ]
+}

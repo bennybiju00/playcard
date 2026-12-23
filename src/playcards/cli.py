@@ -102,17 +102,28 @@ def with_fallback(model: str, run):
 def scout_command(model: str) -> None:
     from playcards.scout import run_scout
 
-    articles = load_articles()
-    model, result = with_fallback(model, lambda client, m: run_scout(client, m, articles))
+    from playcards.factcheck import check_report
 
-    Path("data/briefs.json").write_text(result.output.model_dump_json(indent=2), encoding="utf-8")
-    if not result.output.briefs:
+    articles = load_articles()
+
+    def scout_then_check(client, m):
+        scout = run_scout(client, m, articles)
+        checked, details, _ = check_report(client, m, scout.output, articles)
+        return scout, checked, details
+
+    model, (result, checked, details) = with_fallback(model, scout_then_check)
+
+    for detail in details:
+        if not detail["approved"]:
+            print(f"Fact-checker rejected: {detail['title']} (rules {detail['failed_rules']})")
+    Path("data/briefs.json").write_text(checked.model_dump_json(indent=2), encoding="utf-8")
+    if not checked.briefs:
         print("\nNothing buildable today.")
-    for brief in result.output.briefs:
+    for brief in checked.briefs:
         print(f"\n[{brief.category}] {brief.title}\n  What: {brief.what_it_is}\n  POC:  {brief.poc_idea}")
     print(
-        f"\n{model}: {result.steps} steps, {result.seconds}s, "
-        f"{result.input_tokens:,} input + {result.output_tokens:,} output tokens. Trace in traces/"
+        f"\n{model}: Scout took {result.steps} steps, {result.seconds}s, "
+        f"{result.input_tokens:,} input + {result.output_tokens:,} output tokens. Traces in traces/"
     )
 
 
@@ -197,9 +208,21 @@ def eval_command(snapshot_path: Path, runs: int, model: str) -> None:
     out = Path("evals/results") / f"{time.strftime('%Y%m%d-%H%M%S')}-scout.json"
     save_json(out, report)
 
-    for key in ("model", "runs", "failed_runs", "precision", "precision_spread", "recall_at_3",
-                "unlabelled_picks", "avg_steps", "avg_seconds", "avg_input_tokens"):
-        print(f"{key:18} {report[key]}")
+    print(f"model {report['model']}, {report['runs']} runs, {report['failed_runs']} failed, "
+          f"avg {report['avg_tokens']} tokens per run\n")
+    print(f"{'':16}{'precision':>10}{'spread':>8}{'recall@3':>10}{'right':>7}{'wrong':>7}")
+    for stage in ("scout_only", "after_factcheck"):
+        r = report[stage]
+        print(f"{stage:16}{str(r['precision']):>10}{str(r['precision_spread']):>8}"
+              f"{str(r['recall_at_3']):>10}{r['correct_picks']:>7}{r['wrong_picks']:>7}")
     for number, result in enumerate(report["results"], start=1):
-        print(f"run {number}: {result.get('picked', 'FAILED')}")
+        if result.get("failed"):
+            print(f"\nrun {number}: FAILED")
+            continue
+        print(f"\nrun {number}:")
+        for detail in result["factcheck"]:
+            mark = "kept    " if detail["approved"] else f"REJECTED rules {detail['failed_rules']}"
+            print(f"  {mark}  {detail['title']}")
+            for quote in detail["evidence"]:
+                print(f"            evidence: \"{quote[:150]}\"")
     print(f"\nFull results in {out}")

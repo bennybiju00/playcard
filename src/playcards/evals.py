@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from playcards.agent import AgentFailed
 from playcards.collector import HEADERS
 from playcards.models import Article
+from playcards.factcheck import check_report
 from playcards.scout import ScoutReport, fetch_page_text, run_scout
 
 
@@ -66,33 +67,49 @@ def mean(values: list) -> float | None:
 
 
 def eval_scout(client, model: str, snapshot: Snapshot, labels: dict[str, str], runs: int) -> dict:
-    """Run several times: the same prompt can give different answers each run."""
+    """Run several times: the same prompt can give different answers each run.
+
+    Each run is scored twice, before and after the Fact-checker, so we can see what it adds.
+    """
     results = []
     for _ in range(runs):
         try:
-            result = run_scout(client, model, snapshot.articles, pages=snapshot.pages)
-            results.append({**score_run(result.output, labels), "steps": result.steps,
-                            "seconds": result.seconds, "input_tokens": result.input_tokens,
-                            "output_tokens": result.output_tokens,
-                            "picked": [b.title for b in result.output.briefs]})
+            scout = run_scout(client, model, snapshot.articles, pages=snapshot.pages)
+            checked, details, check_tokens = check_report(
+                client, model, scout.output, snapshot.articles, snapshot.pages)
+            results.append({
+                "before": score_run(scout.output, labels),
+                "after": score_run(checked, labels),
+                "picked": [b.title for b in scout.output.briefs],
+                "factcheck": details,
+                "steps": scout.steps,
+                "seconds": scout.seconds,
+                "tokens": scout.input_tokens + scout.output_tokens + check_tokens,
+            })
         except AgentFailed:
             results.append({"failed": True})
 
     finished = [r for r in results if not r.get("failed")]
-    precisions = [r["precision"] for r in finished if r["precision"] is not None]
+
+    def summary(stage: str) -> dict:
+        precisions = [r[stage]["precision"] for r in finished if r[stage]["precision"] is not None]
+        return {
+            "precision": mean(precisions),
+            # How much the score moves between runs. Large spread = small changes are noise
+            "precision_spread": round(max(precisions) - min(precisions), 2) if precisions else None,
+            "recall_at_3": mean([r[stage]["recall_at_3"] for r in finished]),
+            "wrong_picks": sum(r[stage]["wrong"] for r in finished),
+            "correct_picks": sum(r[stage]["correct"] for r in finished),
+        }
+
     return {
         "model": model,
         "snapshot": snapshot.created,
         "runs": runs,
         "failed_runs": len(results) - len(finished),
-        "precision": mean(precisions),
-        # How much the score moves between runs. Large spread = small changes are noise
-        "precision_spread": round(max(precisions) - min(precisions), 2) if precisions else None,
-        "recall_at_3": mean([r["recall_at_3"] for r in finished]),
-        "unlabelled_picks": sum(r["unlabelled"] for r in finished),
-        "avg_steps": mean([r["steps"] for r in finished]),
-        "avg_seconds": mean([r["seconds"] for r in finished]),
-        "avg_input_tokens": mean([r["input_tokens"] for r in finished]),
+        "scout_only": summary("before"),
+        "after_factcheck": summary("after"),
+        "avg_tokens": mean([r["tokens"] for r in finished]),
         "results": results,
     }
 

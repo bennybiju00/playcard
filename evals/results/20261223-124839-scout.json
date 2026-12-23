@@ -1,0 +1,64 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "snapshot": "2026-12-22",
+  "runs": 3,
+  "failed_runs": 0,
+  "precision": 0.17,
+  "precision_spread": 0.5,
+  "recall_at_3": 0.17,
+  "unlabelled_picks": 0,
+  "avg_steps": 3.33,
+  "avg_seconds": 6.13,
+  "avg_input_tokens": 18071.33,
+  "results": [
+    {
+      "picks": 2,
+      "correct": 1,
+      "wrong": 1,
+      "unlabelled": 0,
+      "precision": 0.5,
+      "recall_at_3": 0.5,
+      "correct_empty": null,
+      "steps": 4,
+      "seconds": 6.3,
+      "input_tokens": 18552,
+      "output_tokens": 852,
+      "picked": [
+        "LFM3-DFlash2 Hardware-Aware Draft Trees for Edge Devices",
+        "Population Serving: Learning Continually from Inference Compute"
+      ]
+    },
+    {
+      "picks": 1,
+      "correct": 0,
+      "wrong": 1,
+      "unlabelled": 0,
+      "precision": 0.0,
+      "recall_at_3": 0.0,
+      "correct_empty": null,
+      "steps": 3,
+      "seconds": 5.4,
+      "input_tokens": 17831,
+      "output_tokens": 521,
+      "picked": [
+        "LFM3-DFlash2 Hardware-Aware Draft Trees for Edge Devices"
+      ]
+    },
+    {
+      "picks": 1,
+      "correct": 0,
+      "wrong": 1,
+      "unlabelled": 0,
+      "precision": 0.0,
+      "recall_at_3": 0.0,
+      "correct_empty": null,
+      "steps": 3,
+      "seconds": 6.7,
+      "input_tokens": 17831,
+      "output_tokens": 495,
+      "picked": [
+        "LFM3-DFlash2 Speculative Decoding Drafters"
+      ]
+    }
+  ]
+}

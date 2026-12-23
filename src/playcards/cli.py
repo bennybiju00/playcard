@@ -1,0 +1,205 @@
+"""Command line entry point. Run `uv run playcards --help` to see the commands."""
+
+import argparse
+import asyncio
+import json
+import os
+import sys
+import time
+from collections import Counter
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+from playcards.collector import collect
+from playcards.models import CollectionResult
+from playcards.sources import SOURCES
+
+# gemini-3.5-flash returned "overloaded" on every call on 22 and 23 Dec, so we use the model
+# that actually answers. Being available is part of choosing a model.
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_MODEL = "gemini-3.5-flash"
+REQUEST_TIMEOUT_MS = 120_000  # Never wait forever for one reply
+ARTICLES = Path("data/articles.json")
+SNAPSHOTS = Path("evals/snapshots")  # Full page text from news sites: kept out of git
+LABELS = Path("evals/labels")
+
+
+def main() -> None:
+    # Windows terminals may not default to UTF-8, and headlines contain such characters
+    sys.stdout.reconfigure(encoding="utf-8")
+    load_dotenv(Path(".env"))
+    model_default = os.environ.get("PLAYCARDS_MODEL", DEFAULT_MODEL)
+
+    parser = argparse.ArgumentParser(prog="playcards")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    p = commands.add_parser("collect", help="fetch recent AI news")
+    p.add_argument("--days", type=int, default=3)
+
+    p = commands.add_parser("scout", help="pick new technologies from collected news")
+    p.add_argument("--model", default=model_default)
+
+    commands.add_parser("snapshot", help="freeze collected articles and pages for evals")
+
+    p = commands.add_parser("label", help="label a snapshot by hand")
+    p.add_argument("snapshot", type=Path)
+    p.add_argument("--restart", action="store_true", help="start over; old labels are kept as a backup")
+
+    p = commands.add_parser("eval-scout", help="score the Scout against your labels")
+    p.add_argument("snapshot", type=Path)
+    p.add_argument("--runs", type=int, default=3)
+    p.add_argument("--model", default=model_default)
+
+    args = parser.parse_args()
+    {
+        "collect": lambda: collect_command(args.days),
+        "scout": lambda: scout_command(args.model),
+        "snapshot": snapshot_command,
+        "label": lambda: label_command(args.snapshot, args.restart),
+        "eval-scout": lambda: eval_command(args.snapshot, args.runs, args.model),
+    }[args.command]()
+
+
+def collect_command(days: int) -> None:
+    result = asyncio.run(collect(SOURCES, days=days))
+    ARTICLES.parent.mkdir(parents=True, exist_ok=True)
+    ARTICLES.write_text(result.model_dump_json(indent=2), encoding="utf-8")
+
+    counts = Counter(article.source for article in result.articles)
+    failed = {failure.source: failure.error for failure in result.failures}
+    for source in SOURCES:
+        status = f"FAILED: {failed[source.name]}" if source.name in failed else counts[source.name]
+        print(f"{source.name:24} {status}")
+    print(f"\n{len(result.articles)} articles saved to {ARTICLES}")
+    if not result.articles:
+        sys.exit("No articles collected")
+
+
+def load_articles():
+    return CollectionResult.model_validate_json(ARTICLES.read_text(encoding="utf-8")).articles
+
+
+def with_fallback(model: str, run):
+    """Run with the model; if it is overloaded or rate limited, run again with the fallback."""
+    import httpx
+    from google import genai
+    from google.genai import errors, types
+
+    from playcards.agent import is_temporary
+
+    client = genai.Client(http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT_MS))
+    try:
+        return model, run(client, model)
+    except (errors.APIError, httpx.TimeoutException) as error:
+        if not is_temporary(error) or model == FALLBACK_MODEL:
+            raise
+        # Restart rather than switch mid-run: a model cannot always continue another's turn
+        print(f"{model} unavailable ({getattr(error, 'code', error)}); running again with {FALLBACK_MODEL}")
+        return FALLBACK_MODEL, run(client, FALLBACK_MODEL)
+
+
+def scout_command(model: str) -> None:
+    from playcards.scout import run_scout
+
+    articles = load_articles()
+    model, result = with_fallback(model, lambda client, m: run_scout(client, m, articles))
+
+    Path("data/briefs.json").write_text(result.output.model_dump_json(indent=2), encoding="utf-8")
+    if not result.output.briefs:
+        print("\nNothing buildable today.")
+    for brief in result.output.briefs:
+        print(f"\n[{brief.category}] {brief.title}\n  What: {brief.what_it_is}\n  POC:  {brief.poc_idea}")
+    print(
+        f"\n{model}: {result.steps} steps, {result.seconds}s, "
+        f"{result.input_tokens:,} input + {result.output_tokens:,} output tokens. Trace in traces/"
+    )
+
+
+def snapshot_command() -> None:
+    from playcards.evals import make_snapshot, save_json
+
+    snapshot = make_snapshot(load_articles())
+    path = SNAPSHOTS / f"{snapshot.created}.json"
+    save_json(path, snapshot.model_dump(mode="json"))
+    print(f"{len(snapshot.articles)} articles, {len(snapshot.pages)} pages saved to {path}")
+    print(f"Next: uv run playcards label {path.as_posix()}")
+
+
+def labels_path(snapshot_path: Path) -> Path:
+    return LABELS / snapshot_path.name
+
+
+QUESTION = "Could a student install this or try it for free THIS WEEK, and build a small demo with it?"
+
+LABEL_GUIDE = f"""You are writing the answer key that the Scout agent will be marked against.
+
+For each article, answer one question:
+
+    {QUESTION}
+
+  y = yes: a new model, library or tool you could pip install, download or get a free API key for
+  n = no:  news, opinion, politics, lawsuits, business, or tech that needs special access, a GPU or payment
+
+Most articles are news, so expect mostly n. Only about 1 in 10 should be y.
+The full rules:
+"""
+
+
+def label_command(snapshot_path: Path, restart: bool) -> None:
+    from playcards.evals import Snapshot, save_json
+    from playcards.scout import BUILDABLE_RULES
+
+    snapshot = Snapshot.model_validate_json(snapshot_path.read_text(encoding="utf-8"))
+    path = labels_path(snapshot_path)
+    if restart and path.exists():
+        backup = path.with_suffix(".old.json")
+        path.replace(backup)
+        print(f"Old labels moved to {backup}\n")
+    saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    labels = saved.get("labels", {})
+
+    print(LABEL_GUIDE + BUILDABLE_RULES + "\n")
+    print("Keys: y = yes, n = no, s = skip for now, q = quit (answers so far are saved)\n")
+    todo = [a for a in snapshot.articles if a.id not in labels]
+    if not todo:
+        print("Everything is already labelled. Add --restart to start over.")
+    for number, article in enumerate(todo, start=1):
+        print(f"\n--- {number}/{len(todo)}  {article.source} ({article.kind})")
+        print(f"{article.title}\n{article.summary[:400]}\n{article.url}")
+        answer = ""
+        while answer not in {"y", "n", "s", "q"}:
+            answer = input(f"{QUESTION} [y/n/s/q] > ").strip().lower()
+        if answer == "q":
+            break
+        if answer in {"y", "n"}:
+            labels[article.id] = answer
+            save_json(path, {"rules": BUILDABLE_RULES, "labels": labels})  # Saved after every answer
+
+    count = Counter(labels.values())
+    print(f"\n{len(labels)}/{len(snapshot.articles)} labelled ({count['y']} yes, {count['n']} no) in {path}")
+    if len(labels) >= 10 and count["y"] > len(labels) / 2:
+        # A sanity check on the answer key itself: labels need quality control too
+        print("Warning: more than half are yes. Check that you are answering the question above, "
+              "not 'is this about AI?'.")
+
+
+def eval_command(snapshot_path: Path, runs: int, model: str) -> None:
+    from playcards.evals import Snapshot, eval_scout, save_json
+
+    snapshot = Snapshot.model_validate_json(snapshot_path.read_text(encoding="utf-8"))
+    path = labels_path(snapshot_path)
+    if not path.exists():
+        sys.exit(f"No labels yet. Run: uv run playcards label {snapshot_path.as_posix()}")
+    labels = json.loads(path.read_text(encoding="utf-8"))["labels"]
+
+    model, report = with_fallback(model, lambda client, m: eval_scout(client, m, snapshot, labels, runs))
+    out = Path("evals/results") / f"{time.strftime('%Y%m%d-%H%M%S')}-scout.json"
+    save_json(out, report)
+
+    for key in ("model", "runs", "failed_runs", "precision", "precision_spread", "recall_at_3",
+                "unlabelled_picks", "avg_steps", "avg_seconds", "avg_input_tokens"):
+        print(f"{key:18} {report[key]}")
+    for number, result in enumerate(report["results"], start=1):
+        print(f"run {number}: {result.get('picked', 'FAILED')}")
+    print(f"\nFull results in {out}")

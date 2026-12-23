@@ -1,0 +1,9 @@
+# Secrets: never commit these
+.env
+# Generated
+.venv/
+__pycache__/
+.pytest_cache/
+data/
+traces/
+evals/snapshots/

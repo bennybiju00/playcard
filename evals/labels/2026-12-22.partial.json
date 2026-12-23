@@ -1,0 +1,9 @@
+{
+  "rules": "A technology is buildable only if ALL of these are true:\n1. It runs on a normal Windows laptop with no GPU (CPU only, or through an API).\n2. It is free to use: open source, open weights, or an API with a free tier.\n3. Anyone can use it today: no waitlist, invitation, special access or approval.\n4. A student who knows Python could build a small POC with it in under 2 hours.",
+  "labels": {
+    "5d26d3a7b029": "y",
+    "536cccf03e15": "n",
+    "a4958c49bace": "y",
+    "a0d53ce5b583": "n"
+  }
+}

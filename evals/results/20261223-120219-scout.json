@@ -1,0 +1,57 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "snapshot": "2026-12-22",
+  "runs": 3,
+  "failed_runs": 0,
+  "precision": null,
+  "precision_spread": null,
+  "recall_at_3": 0.0,
+  "unlabelled_picks": 0,
+  "avg_steps": 3,
+  "avg_seconds": 8.83,
+  "avg_input_tokens": 10711,
+  "results": [
+    {
+      "picks": 0,
+      "correct": 0,
+      "wrong": 0,
+      "unlabelled": 0,
+      "precision": null,
+      "recall_at_3": 0.0,
+      "correct_empty": null,
+      "steps": 3,
+      "seconds": 11.6,
+      "input_tokens": 10711,
+      "output_tokens": 53,
+      "picked": []
+    },
+    {
+      "picks": 0,
+      "correct": 0,
+      "wrong": 0,
+      "unlabelled": 0,
+      "precision": null,
+      "recall_at_3": 0.0,
+      "correct_empty": null,
+      "steps": 3,
+      "seconds": 8.0,
+      "input_tokens": 10711,
+      "output_tokens": 53,
+      "picked": []
+    },
+    {
+      "picks": 0,
+      "correct": 0,
+      "wrong": 0,
+      "unlabelled": 0,
+      "precision": null,
+      "recall_at_3": 0.0,
+      "correct_empty": null,
+      "steps": 3,
+      "seconds": 6.9,
+      "input_tokens": 10711,
+      "output_tokens": 53,
+      "picked": []
+    }
+  ]
+}

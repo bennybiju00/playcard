@@ -1,0 +1,60 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "snapshot": "2026-12-22",
+  "runs": 3,
+  "failed_runs": 0,
+  "precision": 0.5,
+  "precision_spread": 0.0,
+  "recall_at_3": 0.17,
+  "unlabelled_picks": 0,
+  "avg_steps": 3.33,
+  "avg_seconds": 16.5,
+  "avg_input_tokens": 14585.67,
+  "results": [
+    {
+      "picks": 0,
+      "correct": 0,
+      "wrong": 0,
+      "unlabelled": 0,
+      "precision": null,
+      "recall_at_3": 0.0,
+      "correct_empty": null,
+      "steps": 4,
+      "seconds": 17.7,
+      "input_tokens": 18512,
+      "output_tokens": 82,
+      "picked": []
+    },
+    {
+      "picks": 0,
+      "correct": 0,
+      "wrong": 0,
+      "unlabelled": 0,
+      "precision": null,
+      "recall_at_3": 0.0,
+      "correct_empty": null,
+      "steps": 3,
+      "seconds": 13.3,
+      "input_tokens": 10840,
+      "output_tokens": 53,
+      "picked": []
+    },
+    {
+      "picks": 2,
+      "correct": 1,
+      "wrong": 1,
+      "unlabelled": 0,
+      "precision": 0.5,
+      "recall_at_3": 0.5,
+      "correct_empty": null,
+      "steps": 3,
+      "seconds": 18.5,
+      "input_tokens": 14405,
+      "output_tokens": 809,
+      "picked": [
+        "LFM3-DFlash2 Hardware-Aware Draft Trees",
+        "Population Serving (Continuous Learning from Inference Compute)"
+      ]
+    }
+  ]
+}

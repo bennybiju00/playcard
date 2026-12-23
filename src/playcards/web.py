@@ -3,7 +3,8 @@
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy import select, text
@@ -21,6 +22,7 @@ check_email = TypeAdapter(EmailStr)
 def create_app(sessions: sessionmaker | None = None, mailer: Mailer | None = None) -> FastAPI:
     """Building the app in a function lets tests pass in a test database and a fake mailer."""
     app = FastAPI(title="Playcards", docs_url=None, redoc_url=None)
+    app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
     sessions = sessions or make_sessionmaker()
     mailer = mailer or get_mailer()
 
@@ -31,9 +33,12 @@ def create_app(sessions: sessionmaker | None = None, mailer: Mailer | None = Non
     def page(request: Request, name: str, status_code: int = 200, **context) -> HTMLResponse:
         return templates.TemplateResponse(request, name, context, status_code=status_code)
 
+    def latest_issue(session: Session) -> Issue | None:
+        return session.scalar(select(Issue).order_by(Issue.issue_date.desc(), Issue.id.desc()).limit(1))
+
     @app.get("/", response_class=HTMLResponse)
-    def home(request: Request):
-        return page(request, "index.html", tracks=ACTIVE_TRACKS)
+    def home(request: Request, session: Session = Depends(db)):
+        return page(request, "index.html", tracks=ACTIVE_TRACKS, latest=latest_issue(session))
 
     @app.post("/subscribe", response_class=HTMLResponse)
     def subscribe(request: Request, email: str = Form(), track: str = Form(),
@@ -42,20 +47,28 @@ def create_app(sessions: sessionmaker | None = None, mailer: Mailer | None = Non
             check_email.validate_python(email)
             subscriptions.subscribe(session, mailer, email, track)
         except (ValidationError, ValueError):
-            return page(request, "index.html", 400, tracks=ACTIVE_TRACKS,
-                        error="Please enter a valid email address and pick a track.")
+            return page(request, "index.html", 400, tracks=ACTIVE_TRACKS, latest=latest_issue(session),
+                        email=email, chosen_track=track,  # Keep what they typed so they can correct it
+                        error="That email address doesn't look right. Check it and try again.")
         # Same reply whether or not they were already subscribed: we never reveal who is on the list
-        return page(request, "message.html", title="Check your inbox",
-                    message="We sent you a link. Click it to confirm your subscription.")
+        return page(request, "message.html", kind="inbox", title="Check your inbox",
+                    message=f"We sent a confirmation link to {email.strip().lower()}.",
+                    steps=["Open the email from Playcards",
+                           "Click \"Confirm my subscription\"",
+                           "Your first issue arrives the next morning"],
+                    hint="Can't find it? Look in your spam or promotions folder. "
+                         "Nothing is sent until you click the link.")
 
     @app.get("/confirm/{token}", response_class=HTMLResponse)
     def confirm(request: Request, token: str, session: Session = Depends(db)):
         subscriber = subscriptions.confirm(session, token)
         if subscriber is None or subscriber.status != Status.ACTIVE:
-            return page(request, "message.html", 404, title="Link not valid",
-                        message="This link is not valid. Try signing up again.")
-        return page(request, "message.html", title="You're subscribed",
-                    message=f"The {TRACKS[subscriber.track].name} newsletter will arrive every morning.")
+            return page(request, "message.html", 404, kind="error", title="Link not valid",
+                        message="This link has expired or is not valid. Try signing up again.")
+        return page(request, "message.html", kind="success", title="You're subscribed",
+                    message=f"The {TRACKS[subscriber.track].name} newsletter will arrive every morning.",
+                    hint="Tip: add our address to your contacts so the email never lands in spam.",
+                    latest=latest_issue(session))
 
     @app.get("/unsubscribe/{token}", response_class=HTMLResponse)
     def unsubscribe_page(request: Request, token: str):
@@ -66,10 +79,11 @@ def create_app(sessions: sessionmaker | None = None, mailer: Mailer | None = Non
     def unsubscribe(request: Request, token: str, session: Session = Depends(db)):
         # Also used by email apps' one-click "Unsubscribe" button (the List-Unsubscribe header)
         if subscriptions.unsubscribe(session, token) is None:
-            return page(request, "message.html", 404, title="Link not valid",
+            return page(request, "message.html", 404, kind="error", title="Link not valid",
                         message="This link is not valid.")
-        return page(request, "message.html", title="Unsubscribed",
-                    message="You will not get any more emails from us.")
+        return page(request, "message.html", kind="bye", title="You're unsubscribed",
+                    message="You won't get any more emails from us. Changed your mind? "
+                            "You can sign up again any time.")
 
     @app.get("/issues", response_class=HTMLResponse)
     def archive(request: Request, session: Session = Depends(db)):
@@ -82,6 +96,23 @@ def create_app(sessions: sessionmaker | None = None, mailer: Mailer | None = Non
         if issue is None:
             raise HTTPException(404)
         return HTMLResponse(issue.html)  # Built by our renderer, which escapes all AI-written text
+
+    @app.get("/issues/{issue_id}/diagram.png")
+    def diagram(issue_id: int, session: Session = Depends(db)):
+        issue = session.get(Issue, issue_id)
+        if issue is None:
+            raise HTTPException(404)
+        # Email apps fetch this image every time an email is opened: let them cache it
+        return Response(issue.diagram_png, media_type="image/png",
+                        headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+    @app.get("/issues/{issue_id}/study-guide.pdf")
+    def study_guide(issue_id: int, session: Session = Depends(db)):
+        issue = session.get(Issue, issue_id)
+        if issue is None:
+            raise HTTPException(404)
+        return Response(issue.pdf, media_type="application/pdf",
+                        headers={"Content-Disposition": f'inline; filename="playcards-{issue.issue_date}.pdf"'})
 
     @app.get("/healthz")
     def health(session: Session = Depends(db)):

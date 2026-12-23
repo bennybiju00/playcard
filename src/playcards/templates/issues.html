@@ -1,11 +1,26 @@
 {% extends "base.html" %}
 {% block title %}Past issues{% endblock %}
 {% block content %}
-<h1>Past issues</h1>
-{% for issue in issues %}
-  <p><a href="/issues/{{ issue.id }}">{{ issue.subject }}</a><br>
-  <span class="muted">{{ tracks[issue.track].name }} · {{ issue.issue_date }}</span></p>
-{% else %}
-  <p>No issues yet.</p>
-{% endfor %}
+<section class="archive">
+  <p class="kicker">Archive</p>
+  <h1>Past issues</h1>
+  <p class="panel-lede">Every issue we've sent, with its PDF study guide.</p>
+  {% for issue in issues %}
+  <article class="issue-row">
+    <div>
+      <p class="issue-meta">{{ tracks[issue.track].name }} · {{ issue.issue_date.strftime("%d %B %Y") }}</p>
+      <h2><a href="/issues/{{ issue.id }}">{{ issue.subject }}</a></h2>
+    </div>
+    <div class="issue-links">
+      <a class="button secondary small" href="/issues/{{ issue.id }}">Read</a>
+      <a class="button secondary small" href="/issues/{{ issue.id }}/study-guide.pdf">PDF</a>
+    </div>
+  </article>
+  {% else %}
+  <div class="empty">
+    <p>No issues yet. The first one goes out tomorrow morning.</p>
+    <a class="button primary" href="/#join">Subscribe to get it</a>
+  </div>
+  {% endfor %}
+</section>
 {% endblock %}

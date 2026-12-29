@@ -13,4 +13,7 @@ load_dotenv(Path(".env"))
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 BASE_URL = os.environ.get("BASE_URL", "http://localhost:8080").rstrip("/")
 MAILER = os.environ.get("MAILER", "outbox")
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
+# Resend's test sender only delivers to your own Resend account's address
+MAIL_FROM = os.environ.get("MAIL_FROM", "Playcards <onboarding@resend.dev>").strip()
 OUTBOX_DIR = Path(os.environ.get("OUTBOX_DIR", "data/outbox"))

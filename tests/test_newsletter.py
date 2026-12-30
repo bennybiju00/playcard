@@ -67,6 +67,7 @@ def test_sends_only_to_active_subscribers_with_their_own_unsubscribe_link(sessio
     assert sorted(e.to for e in mailer.sent) == ["a@x.test", "b@x.test"]
     email = next(e for e in mailer.sent if e.to == "a@x.test")
     assert "/unsubscribe/t-a@x.test" in email.html and "t-b@x.test" not in email.html
+    assert "/settings/t-a@x.test" in email.html
     assert email.headers["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
     assert email.attachments[0].content.startswith(b"%PDF")
 

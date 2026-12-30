@@ -14,7 +14,7 @@
   <nav>
     <a href="/#how">How it works</a>
     <a href="/issues">Past issues</a>
-    <a class="nav-cta" href="/#join">Subscribe</a>
+    <a class="nav-cta" href="{{ '/settings' if remembered else '/#join' }}">{{ "Settings" if remembered else "Subscribe" }}</a>
   </nav>
 </header>
 <main class="page-main">

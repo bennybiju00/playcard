@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Subscription settings{% endblock %}
+{% block content %}
+<section class="panel settings">
+  <h1>Subscription settings</h1>
+  <dl>
+    <div><dt>Email</dt><dd>{{ subscriber.email }}</dd></div>
+    <div><dt>Track</dt><dd>{{ track.name }}</dd></div>
+    <div><dt>Delivery</dt><dd>One email every morning</dd></div>
+    <div><dt>Subscribed since</dt><dd>{{ subscriber.confirmed_at.strftime("%d %B %Y") if subscriber.confirmed_at else "Today" }}</dd></div>
+  </dl>
+  <h2>Remove subscription</h2>
+  <p>You'll stop getting emails straight away. You can sign up again any time.</p>
+  <form method="post" action="/settings/unsubscribe"><button class="button danger" type="submit">Unsubscribe</button></form>
+  <form method="post" action="/settings/forget" class="forget">
+    <button type="submit">Not you, or on a shared computer? Forget me on this browser</button>
+  </form>
+</section>
+{% endblock %}

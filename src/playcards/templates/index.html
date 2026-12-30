@@ -15,6 +15,13 @@
 <body>
 
 {% macro signup_form(id) %}
+{% if subscriber %}
+<div class="subscribed" id="{{ id }}">
+  <p class="subscribed-title">You're subscribed</p>
+  <p>The <b>{{ (tracks|selectattr('slug', 'equalto', subscriber.track)|first).name }}</b> newsletter goes to <b>{{ subscriber.email }}</b>.</p>
+  <a class="subscribed-link" href="/settings">Subscription settings</a>
+</div>
+{% else %}
 <form class="signup" method="post" action="/subscribe#{{ id }}" id="{{ id }}">
   {% if tracks|length == 1 %}
   <input type="hidden" name="track" value="{{ tracks[0].slug }}">
@@ -39,6 +46,7 @@
     {%- if tracks|length == 1 %}You'll get the <b>{{ tracks[0].name }}</b> track. {% endif -%}
     Free, one email a day, unsubscribe in one click.</p>
 </form>
+{% endif %}
 {% endmacro %}
 
 <header class="nav">
@@ -47,7 +55,7 @@
     <a href="#how">How it works</a>
     <a href="#inside">What's inside</a>
     <a href="/issues">Past issues</a>
-    <a class="nav-cta" href="#join">Subscribe</a>
+    <a class="nav-cta" href="{{ '/settings' if subscriber else '#join' }}">{{ "Settings" if subscriber else "Subscribe" }}</a>
   </nav>
 </header>
 
@@ -148,7 +156,7 @@
   </section>
 
   <section id="join" class="section join">
-    <h2>Start tomorrow morning</h2>
+    <h2>{{ "See you tomorrow morning" if subscriber else "Start tomorrow morning" }}</h2>
     <p class="lede">One email a day. Five minutes. You'll understand AI better every week.</p>
     {{ signup_form("join-form") }}
   </section>

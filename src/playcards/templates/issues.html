@@ -19,7 +19,7 @@
   {% else %}
   <div class="empty">
     <p>No issues yet. The first one goes out tomorrow morning.</p>
-    <a class="button primary" href="/#join">Subscribe to get it</a>
+    {% if not remembered %}<a class="button primary" href="/#join">Subscribe to get it</a>{% endif %}
   </div>
   {% endfor %}
 </section>

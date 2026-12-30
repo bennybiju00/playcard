@@ -111,8 +111,10 @@ def save_issue(session: Session, track: Track, day: date, content: IssueContent,
 
 def footer(token: str) -> str:
     link = f"{config.BASE_URL}/unsubscribe/{token}"
+    settings = f"{config.BASE_URL}/settings/{token}"
     return (f'<p style="font-size:12px;color:#6e6e73;margin-top:24px">You get this because you '
-            f'subscribed to Playcards. <a href="{link}" style="color:#6e6e73">Unsubscribe</a></p>')
+            f'subscribed to Playcards. <a href="{settings}" style="color:#6e6e73">Subscription settings</a> · '
+            f'<a href="{link}" style="color:#6e6e73">Unsubscribe</a></p>')
 
 
 def send_issue(session: Session, mailer: Mailer, issue: Issue, log: RunLog, pause: float = 0) -> int:

@@ -115,3 +115,54 @@ def test_a_failed_email_shows_a_message_and_can_be_retried(app, monkeypatch):
     assert client.post("/subscribe", data=data).status_code == 200
     client.get(f"/confirm/{token_from(mailer.sent[0])}")
     assert status_of(sessions, "a@example.com") == Status.ACTIVE
+
+
+def subscribe_and_confirm(client, mailer, email):
+    client.post("/subscribe", data={"email": email, "track": "ai-engineer"})
+    token = token_from(mailer.sent[-1])
+    client.get(f"/confirm/{token}")
+    return token
+
+
+def test_a_subscriber_sees_settings_instead_of_the_form(app):
+    client, mailer, sessions = app
+    assert 'action="/subscribe' in client.get("/").text
+    token = subscribe_and_confirm(client, mailer, "a@example.com")
+
+    home = client.get("/")
+    assert 'action="/subscribe' not in home.text and "a@example.com" in home.text
+    assert "no-store" in home.headers["cache-control"]  # Never cached and shown to someone else
+    assert "a@example.com" in client.get("/settings").text and token not in client.get("/settings").text
+
+    assert "unsubscribed" in client.post("/settings/unsubscribe").text
+    assert status_of(sessions, "a@example.com") == Status.UNSUBSCRIBED
+    assert 'action="/subscribe' in client.get("/").text
+
+
+def test_people_only_ever_see_and_change_their_own_subscription(app):
+    ana, mailer, sessions = app
+    ben, stranger = TestClient(ana.app), TestClient(ana.app)
+    subscribe_and_confirm(ana, mailer, "ana@example.com")
+    subscribe_and_confirm(ben, mailer, "ben@example.com")
+
+    assert "ben@example.com" in ben.get("/settings").text and "ana@example.com" not in ben.get("/settings").text
+    assert "@example.com" not in stranger.get("/settings").text
+    stranger.post("/settings/unsubscribe")
+    ben.post("/settings/unsubscribe")
+    assert status_of(sessions, "ana@example.com") == Status.ACTIVE
+    assert status_of(sessions, "ben@example.com") == Status.UNSUBSCRIBED
+
+
+def test_settings_link_in_an_email_hides_its_token_and_changes_nothing(app):
+    client, mailer, sessions = app
+    token = subscribe_and_confirm(client, mailer, "a@example.com")
+    new_phone = TestClient(client.app)
+    page = new_phone.get(f"/settings/{token}")
+
+    assert page.url.path == "/settings" and "a@example.com" in page.text
+    cookie = TestClient(client.app).get(f"/settings/{token}", follow_redirects=False).headers["set-cookie"].lower()
+    assert "httponly" in cookie and "samesite=lax" in cookie
+    assert status_of(sessions, "a@example.com") == Status.ACTIVE
+    new_phone.post("/settings/forget")
+    assert "a@example.com" not in new_phone.get("/settings").text
+    assert "set-cookie" not in new_phone.get("/settings/made-up", follow_redirects=False).headers

@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from playcards.db import Status, Subscriber
+from playcards.mailer import MailError
 from playcards.web import create_app
 
 
@@ -98,3 +99,19 @@ def test_a_mistyped_email_stays_in_the_form_and_is_escaped(app):
 
     assert page.status_code == 400 and 'aria-invalid="true"' in page.text
     assert "ana@" in page.text and "<script>\"" not in page.text and 'ana@"><script>' not in page.text
+
+
+def test_a_failed_email_shows_a_message_and_can_be_retried(app, monkeypatch):
+    client, mailer, sessions = app
+    data = {"email": "a@example.com", "track": "ai-engineer"}
+
+    def fail(email):
+        raise MailError("Resend: 500")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(mailer, "send", fail)
+        response = client.post("/subscribe", data=data)
+    assert response.status_code == 503 and "couldn&#39;t send" in response.text
+    assert client.post("/subscribe", data=data).status_code == 200
+    client.get(f"/confirm/{token_from(mailer.sent[0])}")
+    assert status_of(sessions, "a@example.com") == Status.ACTIVE

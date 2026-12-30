@@ -1,5 +1,6 @@
 """The website: sign up, confirm, unsubscribe, read past issues."""
 
+import logging
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
@@ -12,11 +13,12 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from playcards import subscriptions
 from playcards.db import Issue, Status, make_sessionmaker
-from playcards.mailer import Mailer, get_mailer
+from playcards.mailer import MailError, Mailer, get_mailer
 from playcards.tracks import ACTIVE_TRACKS, TRACKS
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")  # Escapes HTML by default
 check_email = TypeAdapter(EmailStr)
+logger = logging.getLogger(__name__)
 
 
 def create_app(sessions: sessionmaker | None = None, mailer: Mailer | None = None) -> FastAPI:
@@ -50,6 +52,11 @@ def create_app(sessions: sessionmaker | None = None, mailer: Mailer | None = Non
             return page(request, "index.html", 400, tracks=ACTIVE_TRACKS, latest=latest_issue(session),
                         email=email, chosen_track=track,  # Keep what they typed so they can correct it
                         error="That email address doesn't look right. Check it and try again.")
+        except (MailError, OSError):  # OSError: the outbox mailer could not write its file
+            logger.exception("Could not send a confirmation email")
+            return page(request, "index.html", 503, tracks=ACTIVE_TRACKS, latest=latest_issue(session),
+                        email=email, chosen_track=track,
+                        error="We couldn't send your confirmation email. Please try again in a few minutes.")
         # Same reply whether or not they were already subscribed: we never reveal who is on the list
         return page(request, "message.html", kind="inbox", title="Check your inbox",
                     message=f"We sent a confirmation link to {email.strip().lower()}.",

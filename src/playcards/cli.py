@@ -47,10 +47,12 @@ def main() -> None:
     p.add_argument("--runs", type=int, default=3)
     p.add_argument("--model", default=model_default)
 
-    p = commands.add_parser("daily", help="write today's issue and send it to subscribers")
+    p = commands.add_parser("daily", help="write today's issue and email it to the reviewer")
     p.add_argument("--track", default="ai-engineer")
-    p.add_argument("--no-send", action="store_true", help="write and save the issue only")
     p.add_argument("--model", default=model_default)
+
+    p = commands.add_parser("send", help="send today's issue, if approved; waits until noon IST")
+    p.add_argument("--track", default="ai-engineer")
 
     commands.add_parser("init-db", help="create the database tables")
     p = commands.add_parser("web", help="run the website locally")
@@ -58,7 +60,8 @@ def main() -> None:
 
     args = parser.parse_args()
     {
-        "daily": lambda: daily_command(args.track, args.model, not args.no_send),
+        "daily": lambda: daily_command(args.track, args.model),
+        "send": lambda: send_command(args.track),
         "init-db": init_db_command,
         "web": lambda: web_command(args.port),
         "collect": lambda: collect_command(args.days),
@@ -231,14 +234,29 @@ def web_command(port: int) -> None:
     uvicorn.run("playcards.web:create_app", factory=True, host="127.0.0.1", port=port, reload=True)
 
 
-def daily_command(track_slug: str, model: str, send: bool) -> None:
-    from datetime import UTC, datetime
-
+def daily_command(track_slug: str, model: str) -> None:
+    from playcards import schedule
     from playcards.db import make_sessionmaker
     from playcards.mailer import get_mailer
     from playcards.newsletter.daily import run_daily
     from playcards.tracks import TRACKS
 
-    issue = run_daily(make_sessionmaker(), get_mailer(), lambda run: with_fallback(model, run),
-                      TRACKS[track_slug], datetime.now(UTC).date(), send=send)
-    print(f"\nRead it at http://localhost:8080/issues/{issue.id}")
+    run_daily(make_sessionmaker(), get_mailer(), lambda run: with_fallback(model, run),
+              TRACKS[track_slug], schedule.today())
+
+
+def send_command(track_slug: str) -> None:
+    from playcards import schedule
+    from playcards.db import make_sessionmaker
+    from playcards.mailer import get_mailer
+    from playcards.newsletter.daily import send_today
+    from playcards.tracks import TRACKS
+
+    day = schedule.today()
+    wait = schedule.seconds_until_send(schedule.now_ist())
+    if wait:
+        print(f"Waiting {wait / 60:.0f} minutes for noon IST", flush=True)
+        time.sleep(wait)
+    # The pause keeps us under Resend's limit on requests per second
+    if failed := send_today(make_sessionmaker(), get_mailer(), TRACKS[track_slug], day, pause=0.6):
+        sys.exit(f"{failed} emails failed; the next run tries them again")  # Marks the job red on GitHub

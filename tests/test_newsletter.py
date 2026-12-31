@@ -6,7 +6,8 @@ from playcards.db import Delivery, Issue, Status, Subscriber
 from playcards.models import Article
 from playcards.newsletter.content import IssueContent
 from playcards.newsletter.daily import RunLog, save_issue, send_issue
-from playcards.newsletter.render import FOOTER, draw_diagram, render_html
+from playcards.newsletter.render import draw_diagram, render_html
+from playcards.newsletter.review import FOOTER, approve
 from playcards.tracks import TRACKS
 
 TRACK = TRACKS["ai-engineer"]
@@ -54,6 +55,7 @@ def issue_and_people(sessions):
             session.add(Subscriber(email=email, track="ai-engineer", status=status, token=f"t-{email}"))
         session.commit()
         issue = save_issue(session, TRACK, date(2026, 12, 23), CONTENT, [ARTICLE])
+        approve(session, issue)
     return issue
 
 
@@ -67,6 +69,7 @@ def test_sends_only_to_active_subscribers_with_their_own_unsubscribe_link(sessio
     assert sorted(e.to for e in mailer.sent) == ["a@x.test", "b@x.test"]
     email = next(e for e in mailer.sent if e.to == "a@x.test")
     assert "/unsubscribe/t-a@x.test" in email.html and "t-b@x.test" not in email.html
+    assert "/settings/t-a@x.test" in email.html
     assert email.headers["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
     assert email.attachments[0].content.startswith(b"%PDF")
 

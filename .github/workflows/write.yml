@@ -1,0 +1,33 @@
+# 09:37 IST: the agents write today's issue and email it to the reviewer. Nobody else gets it yet.
+name: Write today's issue
+
+on:
+  schedule:
+    # Times are UTC. The second run is a backup and a reminder: it never writes a second issue,
+    # it only emails the reviewer again if today's issue is still waiting for approval
+    - cron: "7 4,5 * * *"
+  workflow_dispatch:  # Adds a "Run workflow" button on GitHub
+
+permissions:
+  contents: read
+
+concurrency: write-issue  # Two runs at once would pay for the same issue twice
+
+jobs:
+  write:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: sudo apt-get update && sudo apt-get install -y fonts-dejavu-core  # For the diagram and PDF
+      - run: uv sync --locked --no-dev
+      - run: uv run --no-sync playcards daily
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          REVIEW_EMAIL: ${{ secrets.REVIEW_EMAIL }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          MAILER: resend
+          BASE_URL: https://playcard-xi.vercel.app

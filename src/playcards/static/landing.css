@@ -122,6 +122,13 @@ h1 { margin: 0 0 20px; font-size: clamp(38px, 5.6vw, 70px); line-height: 1.02; l
 .signup .fineprint { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
 .fineprint b { color: var(--text); font-weight: 600; }
 
+.subscribed { max-width: 540px; padding: 20px 22px; border-radius: 16px; border: 1px solid #69719f; background: #11163a; text-align: left; scroll-margin-top: 110px; }
+.subscribed p { margin: 0 0 12px; color: var(--muted); overflow-wrap: anywhere; }
+.subscribed b, .subscribed .subscribed-title { color: var(--text); }
+.subscribed .subscribed-title { margin-bottom: 4px; font-size: 19px; font-weight: 700; }
+.subscribed-link { color: var(--cyan); font-weight: 600; }
+.join .subscribed { margin: 0 auto; }
+
 /* ---------- Sections ---------- */
 .section { scroll-margin-top: 40px; padding: clamp(72px, 10vw, 120px) clamp(20px, 5vw, 56px); max-width: 1180px; margin: 0 auto; }
 h2 { margin: 0 0 40px; font-size: clamp(30px, 4vw, 46px); line-height: 1.1; letter-spacing: -0.025em; max-width: 760px; }

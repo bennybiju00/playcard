@@ -1,6 +1,12 @@
-"""The daily job: collect → curate → write → fact-check (with one revision) → render → save → send."""
+"""The two daily jobs.
+
+Morning: collect → curate → write → fact-check (with one revision) → render → save → ask for approval.
+Noon: send, but only what a person approved.
+"""
 
 import asyncio
+import re
+import secrets
 import time
 from dataclasses import dataclass, field
 from datetime import date
@@ -19,7 +25,8 @@ from playcards.newsletter.content import IssueContent
 from playcards.newsletter.curator import run_curator
 from playcards.newsletter.grounding import run_grounding
 from playcards.newsletter.reading import ArticleReader
-from playcards.newsletter.render import FOOTER, draw_diagram, render_html, render_pdf
+from playcards.newsletter.render import draw_diagram, render_html, render_pdf
+from playcards.newsletter.review import FOOTER, request_review
 from playcards.newsletter.writer import run_writer
 from playcards.sources import SOURCES
 from playcards.tracks import Track
@@ -37,6 +44,8 @@ class RunLog:
         self.note(f"{name}: {result.steps} steps, {result.seconds}s")
 
     def note(self, line: str) -> None:
+        # Job logs are public on GitHub, and provider errors can quote someone's address
+        line = re.sub(r"[^\s@<>()]+@[^\s@<>()]+", "[email]", line)
         self.steps.append(line)
         print(line, flush=True)
 
@@ -100,6 +109,7 @@ def save_issue(session: Session, track: Track, day: date, content: IssueContent,
     diagram = draw_diagram(content.lesson.diagram)
     issue = Issue(track=track.slug, issue_date=day, subject=content.subject, html="",
                   content=content.model_dump_json(), diagram_png=diagram,
+                  review_token=secrets.token_urlsafe(32),
                   pdf=render_pdf(content, track, day, by_id, diagram))
     session.add(issue)
     session.flush()  # Gets the issue its id, needed for the image and web links
@@ -111,21 +121,25 @@ def save_issue(session: Session, track: Track, day: date, content: IssueContent,
 
 def footer(token: str) -> str:
     link = f"{config.BASE_URL}/unsubscribe/{token}"
+    settings = f"{config.BASE_URL}/settings/{token}"
     return (f'<p style="font-size:12px;color:#6e6e73;margin-top:24px">You get this because you '
-            f'subscribed to Playcards. <a href="{link}" style="color:#6e6e73">Unsubscribe</a></p>')
+            f'subscribed to Playcards. <a href="{settings}" style="color:#6e6e73">Subscription settings</a> · '
+            f'<a href="{link}" style="color:#6e6e73">Unsubscribe</a></p>')
 
 
 def send_issue(session: Session, mailer: Mailer, issue: Issue, log: RunLog, pause: float = 0) -> int:
-    """Sends to every active subscriber of the track who has not had this issue yet.
+    """Returns how many sends failed. Sends to every active subscriber of the track who has not had this issue yet.
 
     Safe to run again after a crash: the deliveries table remembers who already got it.
     """
+    if issue.approved_at is None:  # Checked here, at the last step, so no caller can skip it
+        raise PermissionError(f"Issue {issue.id} is not approved")
     already = select(Delivery.subscriber_id).where(Delivery.issue_id == issue.id)
     subscribers = session.scalars(select(Subscriber).where(
         Subscriber.track == issue.track, Subscriber.status == Status.ACTIVE,
         Subscriber.id.not_in(already))).all()
 
-    sent = 0
+    sent = failed = 0
     pdf = Attachment(f"playcards-{issue.issue_date}.pdf", issue.pdf, "application/pdf")
     for subscriber in subscribers:
         # Record first, then send. A crash in between means one person misses one email,
@@ -149,29 +163,63 @@ def send_issue(session: Session, mailer: Mailer, issue: Issue, log: RunLog, paus
         except Exception as error:  # One bad address must not stop everyone else's email
             session.query(Delivery).filter_by(issue_id=issue.id, subscriber_id=subscriber.id).delete()
             session.commit()
+            failed += 1
             log.note(f"Could not send to subscriber {subscriber.id}: {error}")
         if pause:
             time.sleep(pause)  # Stay under the email provider's rate limit
     log.note(f"Sent to {sent} of {len(subscribers)} subscribers")
-    return sent
+    return failed
+
+
+def find_issue(session: Session, track: Track, day: date) -> Issue | None:
+    return session.scalar(select(Issue).where(Issue.track == track.slug, Issue.issue_date == day))
+
+
+def already_covered(session: Session, track: Track, issues: int = 7) -> set[str]:
+    """Articles readers have already had. We collect two days of news daily, so stories would repeat."""
+    recent = session.scalars(select(Issue.content).where(
+        Issue.track == track.slug, Issue.approved_at.is_not(None))
+        .order_by(Issue.issue_date.desc()).limit(issues))
+    covered = set()
+    for saved in recent:
+        content = IssueContent.model_validate_json(saved)
+        covered |= {i for story in content.stories for i in story.article_ids}
+        covered |= {hit.article_id for hit in content.quick_hits}
+    return covered
 
 
 def run_daily(sessions, mailer: Mailer, client_runner, track: Track, day: date,
-              days_of_news: int = 2, send: bool = True) -> Issue:
-    """client_runner(fn) runs fn(client, model) with the model fallback."""
+              days_of_news: int = 2) -> Issue:
+    """Writes today's issue and asks for approval. client_runner(fn) runs fn(client, model) with the fallback."""
+    if not config.REVIEW_EMAIL:  # Checked first, before paying for an issue nobody can approve
+        raise ValueError("REVIEW_EMAIL is not set")
     log = RunLog()
     with sessions() as session:
-        issue = session.scalar(select(Issue).where(Issue.track == track.slug, Issue.issue_date == day))
+        issue = find_issue(session, track, day)
         if issue:
             log.note(f"Issue for {track.name} on {day} already exists; skipping generation")
         else:
             news = asyncio.run(collect(SOURCES, days=days_of_news))
-            log.note(f"Collected {len(news.articles)} articles, {len(news.failures)} sources failed")
-            model, content = client_runner(
-                lambda client, m: write_issue(client, m, track, news.articles, log))
-            issue = save_issue(session, track, day, content, news.articles)
-            log.note(f"Saved issue {issue.id}: {issue.subject} ({model}, "
-                     f"{sum(log.tokens.values()):,} tokens: {log.tokens})")
-        if send:
-            send_issue(session, mailer, issue, log)
+            covered = already_covered(session, track)
+            articles = [a for a in news.articles if a.id not in covered]
+            log.note(f"Collected {len(articles)} new articles, {len(news.failures)} sources failed")
+            if not articles:
+                raise RuntimeError("No new articles today")
+            model, content = client_runner(lambda client, m: write_issue(client, m, track, articles, log))
+            issue = save_issue(session, track, day, content, articles)
+            log.note(f"Saved issue {issue.id} ({model}, {sum(log.tokens.values()):,} tokens: {log.tokens})")
+        if issue.approved_at is None:
+            request_review(mailer, issue)
+            log.note("Asked the reviewer for approval")
         return issue
+
+
+def send_today(sessions, mailer: Mailer, track: Track, day: date, pause: float = 0) -> int:
+    """Sends the day's issue if it was approved. Returns how many sends failed."""
+    log = RunLog()
+    with sessions() as session:
+        issue = find_issue(session, track, day)
+        if issue is None or issue.approved_at is None:
+            log.note(f"No approved issue for {track.name} on {day}; nothing sent")
+            return 0
+        return send_issue(session, mailer, issue, log, pause)

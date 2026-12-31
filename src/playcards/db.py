@@ -4,7 +4,7 @@ import enum
 from datetime import UTC, date, datetime
 
 from sqlalchemy import (Date, DateTime, Enum, ForeignKey, LargeBinary, String, Text,
-                        UniqueConstraint, create_engine)
+                        UniqueConstraint, create_engine, text)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from playcards import config
@@ -52,6 +52,10 @@ class Issue(Base):
     # Stored in the database, not on disk: cloud servers lose their files on every restart
     diagram_png: Mapped[bytes] = mapped_column(LargeBinary)
     pdf: Mapped[bytes] = mapped_column(LargeBinary)
+    # Empty until a person approves it. Until then it is not on the website and cannot be sent
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # A secret, like a subscriber's token: whoever has it can read and approve this issue
+    review_token: Mapped[str | None] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -73,4 +77,8 @@ def make_sessionmaker(url: str = "") -> sessionmaker:
 
 
 def create_tables(sessions: sessionmaker) -> None:
-    Base.metadata.create_all(sessions.kw["bind"])
+    engine = sessions.kw["bind"]
+    Base.metadata.create_all(engine)  # Only creates missing tables; it never changes existing ones
+    with engine.begin() as connection:  # So columns added later need this. Safe to run again
+        connection.execute(text("alter table issues add column if not exists approved_at timestamptz"))
+        connection.execute(text("alter table issues add column if not exists review_token varchar(64) unique"))

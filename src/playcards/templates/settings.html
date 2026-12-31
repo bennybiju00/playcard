@@ -6,7 +6,7 @@
   <dl>
     <div><dt>Email</dt><dd>{{ subscriber.email }}</dd></div>
     <div><dt>Track</dt><dd>{{ track.name }}</dd></div>
-    <div><dt>Delivery</dt><dd>One email every morning</dd></div>
+    <div><dt>Delivery</dt><dd>One email every day at 12 noon IST</dd></div>
     <div><dt>Subscribed since</dt><dd>{{ subscriber.confirmed_at.strftime("%d %B %Y") if subscriber.confirmed_at else "Today" }}</dd></div>
   </dl>
   <h2>Remove subscription</h2>

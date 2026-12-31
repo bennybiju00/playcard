@@ -65,7 +65,7 @@
     <div class="hero-content">
       <p class="eyebrow">The daily AI briefing for builders and students</p>
       <h1>AI moves fast.<br><span class="gradient-text">Learn it one card<br>a day.</span></h1>
-      <p class="lede">Every morning: the AI news that matters for your role, explained in plain words,
+      <p class="lede">Every day at noon IST: the AI news that matters for your role, explained in plain words,
         checked against its sources, plus a lesson of the day and a PDF study guide.</p>
       {{ signup_form("hero-form") }}
       {% if latest %}
@@ -156,7 +156,7 @@
   </section>
 
   <section id="join" class="section join">
-    <h2>{{ "See you tomorrow morning" if subscriber else "Start tomorrow morning" }}</h2>
+    <h2>{{ "See you at noon" if subscriber else "Start with the next issue" }}</h2>
     <p class="lede">One email a day. Five minutes. You'll understand AI better every week.</p>
     {{ signup_form("join-form") }}
   </section>

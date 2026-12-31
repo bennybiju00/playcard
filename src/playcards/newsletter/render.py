@@ -16,13 +16,13 @@ from PIL import Image, ImageDraw, ImageFont
 
 from playcards.models import Article
 from playcards.newsletter.content import Diagram, IssueContent
+from playcards.newsletter.review import BODY, FOOTER
 from playcards.tracks import Track
 
 FONT_CANDIDATES = [  # Regular, bold. Windows locally; DejaVu in the Docker image
     ("C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/arialbd.ttf"),
     ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
 ]
-FOOTER = "<!--FOOTER-->"  # Replaced per subscriber with their own unsubscribe link
 
 
 def fonts() -> tuple[str, str]:
@@ -105,7 +105,7 @@ def render_html(content: IssueContent, track: Track, day: date, articles: dict[s
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{_e(content.subject)}</title></head>
-<body style="margin:0;background:#ffffff">
+{BODY}
 <div style="max-width:640px;margin:0 auto;padding:24px 20px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.55;color:#1d1d1f">
 <p style="margin:0;font-size:13px;color:#6e6e73">PLAYCARDS · {_e(track.name.upper())} · {day:%d %B %Y}
  · <a href="{_e(web_url)}" style="color:#6e6e73">View in browser</a></p>

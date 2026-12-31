@@ -1,0 +1,31 @@
+# 12:00 IST: send today's issue, if it was approved.
+name: Send today's issue
+
+on:
+  schedule:
+    # Times are UTC. GitHub often starts jobs late, so the first run starts at 11:37 IST and waits
+    # for noon. The hourly runs after it catch late approvals and failed sends. Nobody gets an issue
+    # twice: the deliveries table remembers who has it
+    - cron: "7 6-12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: send-issue
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --no-dev
+      - run: uv run --no-sync playcards send
+        env:  # No Gemini key: this job never talks to a model
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          MAILER: resend
+          BASE_URL: https://playcard-xi.vercel.app
